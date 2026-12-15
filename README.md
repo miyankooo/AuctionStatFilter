@@ -4,15 +4,15 @@
 
 Filter Auction House gear by stats, in Blizzard's Auction House and in Auctionator.
 
-- **Pick** the stats you want, such as Strength, Spell Power or Defense
-- **Search** as usual
-- **See** gear without your stats fade out
+- Pick the stats you want, such as Strength, Spell Power or Defense
+- Search as usual
+- See gear without your stats fade out
 
 ## Why use it
 
-- **The filter the Auction House lacks.** Blizzard's Auction House has no stat filter.
-- **Works where you shop.** Blizzard's search results and Auctionator's Shopping tab.
-- **Random suffixes count.** Gear of the Monkey counts the stats its suffix adds.
+- The filter the Auction House lacks. Blizzard's Auction House has no stat filter.
+- Works where you shop. Blizzard's search results and Auctionator's Shopping tab.
+- Random suffixes count. Gear of the Monkey counts the stats its suffix adds.
 
 ## Features
 
@@ -27,7 +27,7 @@ Filter Auction House gear by stats, in Blizzard's Auction House and in Auctionat
 
 ## Quick start
 
-1. Open the Auction House and click **Stats**, left of Filter, or left of Export Results in Auctionator's Shopping tab
+1. Open the Auction House and click Stats, left of Filter, or left of Export Results in Auctionator's Shopping tab
 2. Pick Match All or Match Any, then tick your stats
 3. Search as usual
 4. Click the red X on Stats to clear every stat
@@ -36,7 +36,3 @@ Filter Auction House gear by stats, in Blizzard's Auction House and in Auctionat
 
 - `/asf help` lists the commands
 - `/asf intro` shows the welcome line and the Stats tip again
-
-## Requirements
-
-- Nothing. Auctionator is optional.
