@@ -4,8 +4,7 @@ local _, ns = ...
 -- faded
 EventUtil.ContinueOnAddOnLoaded("Blizzard_AuctionHouseUI", function()
     local searchBar = AuctionHouseFrame.SearchBar
-    -- The results lie below the search bar, so the tip points up from there
-    ns.Filter.CreateDropdown(searchBar, searchBar.FilterButton, HelpTip.Point.BottomEdgeCenter)
+    ns.Filter.CreateDropdown(searchBar, searchBar.FilterButton, "LEFT")
 
     local browse = AuctionHouseFrame.BrowseResultsFrame
     ns.Fade.Attach(browse, browse.ItemList.ScrollBox)

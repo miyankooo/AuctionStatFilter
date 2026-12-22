@@ -17,11 +17,24 @@ local function escapePattern(text)
     return (text:gsub("[%(%)%.%+%-%*%?%[%]%^%$]", "%%%0"))
 end
 
--- Lua pattern for a client stat string: %c is the sign and %s or %d the amount ("%c%s Agility"). Specifiers are marked before escaping so the text around them stays literal
+-- Lua pattern for a client stat string: %c is the sign and %s or %d the amount ("%c%s Agility").
 local function modPattern(format)
-    local marked = format:lower():gsub("%%c", "\1"):gsub("%%%d?%$?[sd]", "\2")
+    local marked = format:lower():gsub("%%%d?%$?c", "\1"):gsub("%%%d?%$?[sd]", "\2")
     local pattern = escapePattern(marked):gsub("\1", "[+-]"):gsub("\2", "([%%d%%.,]+)")
     return "^" .. pattern .. "$"
+end
+
+-- Lua pattern for ITEM_RESIST_SINGLE ("%c%d %s Resistance" or positional variants) for one school name.
+local function resistPattern(school)
+    local marked = ITEM_RESIST_SINGLE:lower()
+        :gsub("%%%d?%$?c", "\1")
+        :gsub("%%%d?%$?d", "\2")
+        :gsub("%%%d?%$?s", "\3")
+    local escapedSchool = escapePattern(school:lower())
+    return "^" .. escapePattern(marked)
+        :gsub("\1", "[+-]")
+        :gsub("\2", "([%%d%%.,]+)")
+        :gsub("\3", function() return escapedSchool end) .. "$"
 end
 
 -- Stat suffixes of the client's ITEM_MOD_<name> strings. Stats the filter never offers stay listed, so their lines
@@ -58,6 +71,29 @@ for name, key in pairs(MOD_STATS) do
     if short then
         MOD_PATTERNS[#MOD_PATTERNS + 1] = { "^[+-]([%d%.,]+) " .. escapePattern(short:lower()) .. "$", key }
     end
+end
+
+local RESISTANCE_SCHOOLS = {
+    { "fireresistance", DAMAGE_SCHOOL3, RESISTANCE2_NAME },
+    { "natureresistance", DAMAGE_SCHOOL4, RESISTANCE3_NAME },
+    { "frostresistance", DAMAGE_SCHOOL5, RESISTANCE4_NAME },
+    { "shadowresistance", DAMAGE_SCHOOL6, RESISTANCE5_NAME },
+    { "arcaneresistance", DAMAGE_SCHOOL7, RESISTANCE6_NAME },
+}
+for _, entry in ipairs(RESISTANCE_SCHOOLS) do
+    local key, school, label = entry[1], entry[2], entry[3]
+    if ITEM_RESIST_SINGLE and school then
+        MOD_PATTERNS[#MOD_PATTERNS + 1] = { resistPattern(school), key }
+    end
+    if label then
+        MOD_PATTERNS[#MOD_PATTERNS + 1] = { "^[+-]([%d%.,]+) " .. escapePattern(label:lower()) .. "$", key }
+    end
+end
+if ITEM_RESIST_ALL then
+    MOD_PATTERNS[#MOD_PATTERNS + 1] = { modPattern(ITEM_RESIST_ALL), "spellresistance" }
+end
+if SHIELD_BLOCK_TEMPLATE then
+    MOD_PATTERNS[#MOD_PATTERNS + 1] = { modPattern(SHIELD_BLOCK_TEMPLATE), "blockvalue" }
 end
 
 -- Key of a line in the client's stat wording; nil for any other line
@@ -154,7 +190,7 @@ local function addSecondaryStats(line, present)
     if line:find("defense", 1, true) then present.defense = true end
     if line:find("dodge", 1, true) then present.dodge = true end
     if line:find("parry", 1, true) then present.parry = true end
-    if line:find("block value", 1, true) or line:match("^%d+ block$") then
+    if line:find("block value", 1, true) then
         present.blockvalue = true
     elseif line:find("block", 1, true) then
         present.block = true

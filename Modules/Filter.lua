@@ -3,9 +3,9 @@ local addonName, ns = ...
 -- The chosen stats and how they combine, shared by every auction list, and the Stats button that sets them
 ns.Filter = {}
 
--- Fixed on the grid, narrow enough to fit between Blizzard's search box and its own Filter button
-local DROPDOWN_WIDTH = 80
--- Between Stats and the button on its right
+-- Fixed on the grid, narrow enough to fit Blizzard's search bar and keep the reset X clear of Auctionator's right edge.
+local DROPDOWN_WIDTH = 72
+-- Between Stats and Blizzard's Filter button
 local GAP = 8
 local DROPDOWN_LABEL = "Stats"
 local TIP_TEXT = "Pick item stats here to fade out gear without them."
@@ -14,18 +14,24 @@ local TIP_TEXT = "Pick item stats here to fade out gear without them."
 local LOGIC = {
     { label = "Match All", logic = "AND", help = "Gear fades unless it has every stat you tick." },
     { label = "Match Any", logic = "OR", help = "Gear fades unless it has at least one stat you tick." },
+    { label = "Match at Least", logic = "MIN", help = "Gear fades unless it has at least this many of the stats you tick." },
 }
+local DEFAULT_MIN_MATCH = 2
+-- Native WowStyle2IconButtonTemplate size (Blizzard_Menu/MenuTemplates.xml:57)
+local STEPPER_WIDTH, STEPPER_HEIGHT = 26, 25
+local STEPPER_COUNT_WIDTH = 24
 
 -- The stats on offer in the character sheet's categories; each key is one ns.ItemStats reads
 local CATEGORIES = {
     { STAT_CATEGORY_ATTRIBUTES, { "strength", "agility", "stamina", "intellect", "spirit" } },
-    { STAT_CATEGORY_ATTACK, { "attackpower", "rangedattackpower", "hit", "crit", "haste", "expertise", "armorpenetration" } },
-    { STAT_CATEGORY_SPELL, { "spellpower", "healing", "spellhit", "spellcrit", "spellpenetration", "mp5",
+    { STAT_CATEGORY_ATTACK, { "attackpower", "rangedattackpower", "hit", "crit" } },
+    { STAT_CATEGORY_SPELL, { "spellpower", "healing", "spellpenetration", "mp5",
         "arcanedamage", "firedamage", "frostdamage", "holydamage", "naturedamage", "shadowdamage" } },
-    { STAT_CATEGORY_DEFENSE, { "defense", "dodge", "parry", "block", "blockvalue" } },
+    { STAT_CATEGORY_DEFENSE, { "defense", "dodge", "parry", "block", "blockvalue", "bonusarmor", "hp5" } },
+    { STAT_CATEGORY_RESISTANCE, { "arcaneresistance", "fireresistance", "frostresistance", "natureresistance", "shadowresistance" } },
 }
 
--- Labels are the client's own stat names, so they read like the item tooltips in every locale
+-- Labels use the client's own stat names so they match item tooltips in every locale.
 local LABELS = {
     strength = SPELL_STAT1_NAME,
     agility = SPELL_STAT2_NAME,
@@ -36,13 +42,8 @@ local LABELS = {
     rangedattackpower = ITEM_MOD_RANGED_ATTACK_POWER_SHORT,
     hit = ITEM_MOD_HIT_RATING_SHORT,
     crit = ITEM_MOD_CRIT_RATING_SHORT,
-    haste = ITEM_MOD_HASTE_RATING_SHORT,
-    expertise = ITEM_MOD_EXPERTISE_RATING_SHORT,
-    armorpenetration = ITEM_MOD_ARMOR_PENETRATION_RATING_SHORT,
     spellpower = ITEM_MOD_SPELL_POWER_SHORT,
     healing = ITEM_MOD_SPELL_HEALING_DONE_SHORT,
-    spellhit = ITEM_MOD_HIT_SPELL_RATING_SHORT,
-    spellcrit = ITEM_MOD_CRIT_SPELL_RATING_SHORT,
     spellpenetration = ITEM_MOD_SPELL_PENETRATION_SHORT,
     mp5 = ITEM_MOD_MANA_REGENERATION_SHORT,
     arcanedamage = ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT,
@@ -56,7 +57,17 @@ local LABELS = {
     parry = ITEM_MOD_PARRY_RATING_SHORT,
     block = ITEM_MOD_BLOCK_RATING_SHORT,
     blockvalue = ITEM_MOD_BLOCK_VALUE_SHORT,
+    bonusarmor = ITEM_MOD_EXTRA_ARMOR_SHORT,
+    hp5 = ITEM_MOD_HEALTH_REGEN_SHORT,
+    arcaneresistance = RESISTANCE6_NAME,
+    fireresistance = RESISTANCE2_NAME,
+    frostresistance = RESISTANCE4_NAME,
+    natureresistance = RESISTANCE3_NAME,
+    shadowresistance = RESISTANCE5_NAME,
 }
+
+local MAX_MIN_MATCH = 0
+for _ in pairs(LABELS) do MAX_MIN_MATCH = MAX_MIN_MATCH + 1 end
 
 -- Bumps on every change, so the lists know when to filter again
 ns.Filter.version = 0
@@ -73,7 +84,12 @@ EventUtil.ContinueOnAddOnLoaded(addonName, function()
     if ns.firstRun then AuctionStatFilterDB = {} end
     local db = AuctionStatFilterDB
     if type(db.stats) ~= "table" then db.stats = {} end
-    if db.logic ~= "OR" then db.logic = "AND" end
+    if db.logic ~= "OR" and db.logic ~= "MIN" then db.logic = "AND" end
+    if type(db.minMatch) ~= "number" or db.minMatch < 1 then
+        db.minMatch = DEFAULT_MIN_MATCH
+    else
+        db.minMatch = math.min(math.floor(db.minMatch), MAX_MIN_MATCH)
+    end
     for key in pairs(db.stats) do
         if not LABELS[key] then db.stats[key] = nil end
     end
@@ -84,32 +100,22 @@ local function isActive()
     return next(ns.db.stats) ~= nil
 end
 
-local function activeCount()
-    local count = 0
-    for _ in pairs(ns.db.stats) do count = count + 1 end
-    return count
-end
-
--- Shows the number of chosen stats, and nothing while none is chosen, like the reset button
-local function updateBadge(dropdown)
-    local count = activeCount()
-    dropdown.Badge.Count:SetText(count)
-    dropdown.Badge:SetShown(count > 0)
-end
-
 -- The lists read the version on their next frame; the buttons update at once
 local function changed()
     ns.Filter.version = ns.Filter.version + 1
     for _, dropdown in ipairs(dropdowns) do
         dropdown:ValidateResetState()
-        updateBadge(dropdown)
     end
 end
 
--- A school filter is also met by generic spell power, which boosts every school
+-- Unified Hit/Crit also match spell variants; Spell Power covers every school damage; All Resistances covers every school.
 local function hasStat(present, key)
     if present[key] then return true end
-    return key:match("damage$") ~= nil and present.spellpower ~= nil
+    if key == "hit" then return present.spellhit ~= nil end
+    if key == "crit" then return present.spellcrit ~= nil end
+    if key:match("damage$") then return present.spellpower ~= nil end
+    if key:match("resistance$") then return present.spellresistance ~= nil end
+    return false
 end
 
 -- Whether an auction item key passes: true or false, nil while its item data loads. Only weapons and armour are
@@ -122,18 +128,21 @@ function ns.Filter.Matches(itemKey)
     local present = ns.ItemStats.ForItemKey(itemKey)
     if not present then return nil end
 
-    -- Match Any passes on the first stat found, Match All fails on the first one missing
-    local any = ns.db.logic == "OR"
+    local total, matched = 0, 0
     for key in pairs(ns.db.stats) do
-        if hasStat(present, key) == any then return any end
+        total = total + 1
+        if hasStat(present, key) then matched = matched + 1 end
     end
-    return not any
+    if ns.db.logic == "OR" then return matched >= 1 end
+    if ns.db.logic == "MIN" then return matched >= math.min(ns.db.minMatch, total) end
+    return matched == total
 end
 
 local function isLogic(logic) return ns.db.logic == logic end
 local function setLogic(logic)
     ns.db.logic = logic
     changed()
+    return MenuResponse.Refresh
 end
 
 local function isChecked(key) return ns.db.stats[key] == true end
@@ -159,60 +168,84 @@ local function AttachTooltip(frame, fill, anchor)
     frame:HookScript("OnLeave", GameTooltip_Hide)
 end
 
--- Rounds a length derived from text up to the 4 px grid.
-local function Snap(length)
-    return math.ceil(length / 4) * 4
-end
-
--- Blizzard's Filter button (Blizzard_Menu/Mainline/MenuTemplates.xml:66), as on the Who list. The template sizes
--- itself to its text; the width is fixed on the grid so later text never moves it. Set SetDefaultCallback and
--- SetIsDefaultCallback before SetupMenu; the template then shows its own reset button.
+-- Native Filter button (Blizzard_Menu/Mainline/MenuTemplates.xml:66) fixed on the grid so text changes never shift it.
 local function CreateFilterDropdown(parent, width)
     local dropdown = CreateFrame("DropdownButton", nil, parent, "WowStyle1FilterDropdownTemplate")
     dropdown.resizeToText = false
-    dropdown:SetWidth(width or Snap(dropdown:GetWidth()))
+    dropdown:SetWidth(width)
     return dropdown
-end
-
--- The count badge Blizzard puts on a button's corner, as on the shop's cart button
--- (Blizzard_GenericShoppingCart/Blizzard_GenericShoppingCartTemplates.xml:255): atlas tokens-counterBG, 24 px, on
--- the top left corner 3 px in, mirroring a filter's reset button on the top right (MenuTemplates.xml:85). The
--- number sits on the circle's centre (Blizzard_CatalogShop/Blizzard_CatalogShop.xml:301), moved right by half its
--- drop shadow so its odd-width box lands on a whole pixel. Show it with a count, hide it at zero.
-local function CreateCountBadge(button)
-    local badge = CreateFrame("Frame", nil, button)
-    badge:SetSize(24, 24)
-    badge:SetPoint("CENTER", button, "TOPLEFT", 3, 0)
-    local circle = badge:CreateTexture(nil, "ARTWORK")
-    circle:SetAtlas("tokens-counterBG")
-    circle:SetAllPoints()
-    badge.Count = badge:CreateFontString(nil, "OVERLAY")
-    badge.Count:SetFontObject(GameFontHighlight)
-    badge.Count:SetPoint("CENTER", badge, "CENTER", badge.Count:GetShadowOffset() / 2, 0)
-    -- A button that sizes itself to its text can sit between pixels; whole pixels keep the number centred.
-    badge:SetRoundLayoutToNearestPixel(true)
-    circle:SetRoundLayoutToNearestPixel(true)
-    badge:Hide()
-    return badge
 end
 
 -- One owner for the menu callbacks, so the registry takes it instead of counting up an id of Blizzard's own
 local callbackOwner = {}
 
--- Blizzard's yellow help tip, the one the Auction House uses for its undercut tip
--- (Blizzard_AuctionHouseUI/Shared/Blizzard_AuctionHouseSellFrame.lua:507), with the close button. An own
--- HelpTipTemplate frame of the target, never HelpTip:Show, which takes a frame from Blizzard's shared pool, and
--- writing to that pool from addon code taints the help tips Blizzard shows later. It shows each time the target shows
--- until the player closes it or uses the feature, then never again on the account; it hides with the target unmarked.
--- Init leaves acknowledged set from an earlier close (HelpTip.lua:419-431, 495, 687), so Reset comes first, or a tip
--- brought back by /asf intro would count as seen when it merely hides with its target. A target made while it is
--- already visible, as Auctionator's Stats button can be, gets no OnShow, so the tip shows at once.
-local function AttachTip(target, text, targetPoint, relativeRegion)
+-- Rebinds WowStyle2IconButtonTemplate scripts cleared by Compositor's SetToDefaults on pooled frames.
+local function initStepper(stepper, enabled, onClick, helpText)
+    stepper:SetScript("OnShow", stepper.OnShow)
+    stepper:SetScript("OnMouseDown", stepper.OnMouseDown)
+    stepper:SetScript("OnMouseUp", stepper.OnMouseUp)
+    stepper:SetScript("OnEnable", stepper.OnEnable)
+    stepper:SetScript("OnDisable", stepper.OnDisable)
+    stepper:SetScript("OnEnter", function(self)
+        self:OnEnter()
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip_SetTitle(GameTooltip, "Match at Least")
+        GameTooltip_AddNormalLine(GameTooltip, helpText)
+        GameTooltip:Show()
+    end)
+    stepper:SetScript("OnLeave", function(self)
+        self:OnLeave()
+        GameTooltip_Hide()
+    end)
+    stepper:SetScript("OnClick", onClick)
+    stepper:SetMotionScriptsWhileDisabled(true)
+    stepper:SetEnabled(enabled)
+    stepper.down = nil
+    stepper.over = enabled and stepper:IsMouseOver() or nil
+    stepper:OnLoad()
+end
+
+-- Attaches Blizzard's Settings stepper buttons (SharedUIPanelTemplates.xml:1519-1531) around the count.
+local function attachMinMatchStepper(radio, helpText)
+    radio:AddInitializer(function(button, _, menu)
+        local function step(delta)
+            return function()
+                PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+                ns.db.minMatch = math.max(1, math.min(MAX_MIN_MATCH, ns.db.minMatch + delta))
+                ns.db.logic = "MIN"
+                changed()
+                menu:ReinitializeAll()
+            end
+        end
+
+        local dec = button:AttachTemplate("SteppersDecrementButtonTemplate")
+        dec:SetPoint("LEFT", button.fontString, "RIGHT", GAP, 0)
+        initStepper(dec, ns.db.minMatch > 1, step(-1), helpText)
+
+        local count = button:AttachFontString()
+        count:SetFontObject(GameFontHighlight)
+        count:SetSize(STEPPER_COUNT_WIDTH, 20)
+        count:SetJustifyH("CENTER")
+        count:SetPoint("LEFT", dec, "RIGHT", 0, 0)
+        count:SetText(ns.db.minMatch)
+
+        local inc = button:AttachTemplate("SteppersIncrementButtonTemplate")
+        inc:SetPoint("LEFT", count, "RIGHT", 0, 0)
+        initStepper(inc, ns.db.minMatch < MAX_MIN_MATCH, step(1), helpText)
+
+        -- 16 px radio dot plus gap (Mainline/MenuVariants.lua:29-36), text width, gap, two steppers and count.
+        return 16 + button.fontString:GetUnboundedStringWidth() + GAP + STEPPER_WIDTH * 2 + STEPPER_COUNT_WIDTH, STEPPER_HEIGHT
+    end)
+end
+
+-- Own HelpTipTemplate frame avoids Blizzard's shared HelpTip pool, which taints later Blizzard tips.
+local function AttachTip(target, text, alignment)
     local tip
     local info = {
         text = text,
         buttonStyle = HelpTip.ButtonStyle.Close,
-        targetPoint = targetPoint,
+        targetPoint = HelpTip.Point.BottomEdgeCenter,
+        alignment = alignment,
         onAcknowledgeCallback = function() ns.db.tipSeen = true end,
     }
     local function ShowTip()
@@ -222,35 +255,40 @@ local function AttachTip(target, text, targetPoint, relativeRegion)
             tip.width = HelpTip.width
             tip:SetWidth(tip.width)
         end
+        -- Reset clears acknowledged left by an earlier close so /asf intro can show the tip again.
         tip:Reset()
-        tip:Init(target, info, relativeRegion or target)
+        tip:Init(target, info, target)
         tip:Show()
     end
     target:HookScript("OnShow", ShowTip)
     if target:IsVisible() then ShowTip() end
 
-    -- The player used the feature: the tip goes for good, shown or not.
     local function Retire()
         if tip and tip.info then tip:Acknowledge() else ns.db.tipSeen = true end
     end
     return ShowTip, Retire
 end
 
--- Blizzard's Filter button, labelled Stats, with one submenu per stat category, as the Collections filters group
--- long lists, one gap left of neighbour. Its reset button clears every stat, its badge counts them, and its help tip
--- points from tipPoint, a HelpTip.Point
-function ns.Filter.CreateDropdown(parent, neighbour, tipPoint)
+-- Places the Stats filter dropdown on the given side ("LEFT" or "RIGHT") of neighbour.
+function ns.Filter.CreateDropdown(parent, neighbour, side, tipAlignment, offset)
     local dropdown = CreateFilterDropdown(parent, DROPDOWN_WIDTH)
-    dropdown:SetPoint("RIGHT", neighbour, "LEFT", -GAP, 0)
+    local gap = offset or GAP
+    if side == "RIGHT" then
+        dropdown:SetPoint("LEFT", neighbour, "RIGHT", gap, 0)
+    else
+        dropdown:SetPoint("RIGHT", neighbour, "LEFT", -gap, 0)
+    end
     dropdown:SetText(DROPDOWN_LABEL)
     dropdown:SetDefaultCallback(clearStats)
     dropdown:SetIsDefaultCallback(function() return not isActive() end)
     dropdown:SetupMenu(function(_, root)
         for _, option in ipairs(LOGIC) do
-            root:CreateRadio(option.label, isLogic, setLogic, option.logic):SetTooltip(function(tooltip)
+            local radio = root:CreateRadio(option.label, isLogic, setLogic, option.logic)
+            radio:SetTooltip(function(tooltip)
                 GameTooltip_SetTitle(tooltip, option.label)
                 GameTooltip_AddNormalLine(tooltip, option.help)
             end)
+            if option.logic == "MIN" then attachMinMatchStepper(radio, option.help) end
         end
         root:CreateDivider()
         for _, category in ipairs(CATEGORIES) do
@@ -271,10 +309,8 @@ function ns.Filter.CreateDropdown(parent, neighbour, tipPoint)
         GameTooltip_SetTitle(tooltip, CLEAR_ALL)
         GameTooltip_AddNormalLine(tooltip, "Clears every stat, so no gear fades.")
     end)
-    dropdown.Badge = CreateCountBadge(dropdown)
-    updateBadge(dropdown)
     dropdowns[#dropdowns + 1] = dropdown
-    local showTip, retireTip = AttachTip(dropdown, TIP_TEXT, tipPoint)
+    local showTip, retireTip = AttachTip(dropdown, TIP_TEXT, tipAlignment)
     showTips[dropdown] = showTip
     -- Opening the menu is using the feature
     dropdown:RegisterCallback(DropdownButtonMixin.Event.OnMenuOpen, retireTip, callbackOwner)

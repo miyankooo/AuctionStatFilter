@@ -20,15 +20,17 @@ import urllib.request
 from collections import Counter, defaultdict
 
 # Stat types of ItemBonus Type 2 rows and ItemSparse StatModifier_bonusStat, as the keys Modules/ItemStats.lua reads.
-# The suffix names confirm them: "of the Monkey" is 3 and 7, "of Power" 38, "of Fiery Wrath" 85. Types the filter
-# cannot read, such as the resistances 51 to 56, are left out.
+# Suffix names confirm them: "of the Monkey" is 3 and 7, "of Power" 38, "of Fire Resistance" 51, "of Fiery Wrath" 85.
 STATS = {
     3: "agility", 4: "strength", 5: "intellect", 6: "spirit", 7: "stamina",
     12: "defense", 13: "dodge", 14: "parry", 15: "block",
     31: "hit", 32: "crit", 36: "haste", 37: "expertise",
     38: "attackpower", 39: "rangedattackpower",
     41: "healing", 42: "spellpower", 43: "mp5", 45: "spellpower", 46: "hp5", 47: "spellpenetration", 48: "blockvalue",
+    50: "bonusarmor",
+    51: "fireresistance", 52: "frostresistance", 54: "shadowresistance", 55: "natureresistance", 56: "arcaneresistance",
     84: "holydamage", 85: "firedamage", 86: "naturedamage", 87: "frostdamage", 88: "shadowdamage", 89: "arcanedamage",
+    124: "spellresistance",
 }
 
 OUTPUT = "Modules/Suffixes.lua"
@@ -118,8 +120,7 @@ def main():
         f"-- Written by Tools/suffixes.py from the client's item tables, build {build}. Do not edit by hand.",
         "",
         "-- The stats a random suffix adds, by the suffix id an auction item key carries. Suffix gear keeps its stats in",
-        "-- the suffix, not on the item, so the tooltip of an item key does not show them. Stats the filter cannot read,",
-        "-- such as resistances, are left out",
+        "-- the suffix, not on the item, so the tooltip of an item key does not show them.",
         "ns.SuffixStats = {",
     ]
     for suffix in sorted(common, key=int):

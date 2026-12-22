@@ -1,23 +1,21 @@
 local _, ns = ...
 
--- Auctionator's Shopping tab, when Auctionator is installed: the Stats button beside Export Results, and result rows
--- that miss the chosen stats faded, as in Blizzard's list. Auctionator's own results stay as it built them.
+-- Optional Auctionator Shopping tab hook: Stats right of Add To List, non-matching result rows faded.
 if not Auctionator then return end
 
--- Auctionator creates its frames on or shortly after the first Auction House visit, so setup retries this often
+-- Auctionator builds its frames on or shortly after the first Auction House visit, so retry setup briefly.
 local RETRY_SECONDS, RETRY_LIMIT = 0.5, 20
 
 local dropdown, fading
 
--- True once both pieces are in place
 local function ensure()
     local shopping = AuctionatorShoppingFrame
     if not shopping then return false end
 
-    -- Parented to Export Results, so it hides with it whenever a buy screen covers the results
-    if not dropdown and shopping.ExportCSV then
-        -- The button sits at the bottom of the window, so the tip points down at it from the results
-        dropdown = ns.Filter.CreateDropdown(shopping.ExportCSV, shopping.ExportCSV, HelpTip.Point.TopEdgeCenter)
+    local searchOptions = shopping.SearchOptions
+    if not dropdown and searchOptions and searchOptions.AddToListButton then
+        -- 4 px gap matches Auctionator's button row and keeps the reset X inside AuctionHouseFrame's right edge.
+        dropdown = ns.Filter.CreateDropdown(searchOptions, searchOptions.AddToListButton, "RIGHT", HelpTip.Alignment.Right, 4)
     end
     local listing = shopping.ResultsListing
     if not fading and listing and listing.ScrollArea and listing.ScrollArea.ScrollBox then

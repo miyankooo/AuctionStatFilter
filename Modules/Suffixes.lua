@@ -1,10 +1,9 @@
 local _, ns = ...
 
--- Written by Tools/suffixes.py from the client's item tables, build 1.60.1.70938. Do not edit by hand.
+-- Written by Tools/suffixes.py from the client's item tables, build 1.60.1.71542. Do not edit by hand.
 
 -- The stats a random suffix adds, by the suffix id an auction item key carries. Suffix gear keeps its stats in
--- the suffix, not on the item, so the tooltip of an item key does not show them. Stats the filter cannot read,
--- such as resistances, are left out
+-- the suffix, not on the item, so the tooltip of an item key does not show them.
 ns.SuffixStats = {
     [14296] = { "intellect" }, -- of Intellect
     [14297] = { "spirit" }, -- of Spirit
@@ -30,11 +29,11 @@ ns.SuffixStats = {
     [14317] = { "hp5" }, -- of Regeneration
     [14318] = { "mp5" }, -- of Concentration
     [14319] = { "agility" }, -- of Eluding
-    [14320] = { "stamina" }, -- of Arcane Protection
-    [14321] = { "stamina" }, -- of Fire Protection
-    [14322] = { "stamina" }, -- of Frost Protection
-    [14323] = { "stamina" }, -- of Nature Protection
-    [14324] = { "stamina" }, -- of Shadow Protection
+    [14320] = { "arcaneresistance", "stamina" }, -- of Arcane Protection
+    [14321] = { "fireresistance", "stamina" }, -- of Fire Protection
+    [14322] = { "frostresistance", "stamina" }, -- of Frost Protection
+    [14323] = { "natureresistance", "stamina" }, -- of Nature Protection
+    [14324] = { "shadowresistance", "stamina" }, -- of Shadow Protection
     [14325] = { "intellect", "spellpower", "stamina" }, -- of the Sorcerer
     [14326] = { "intellect", "spellpower", "spirit" }, -- of the Elder
     [14327] = { "spellpower", "spirit", "stamina" }, -- of the Channeler
@@ -51,6 +50,11 @@ ns.SuffixStats = {
     [14338] = { "holydamage" }, -- of Holy Wrath
     [14339] = { "naturedamage" }, -- of Nature's Wrath
     [14340] = { "shadowdamage" }, -- of Shadow Wrath
+    [14344] = { "arcaneresistance" }, -- of Arcane Resistance
+    [14345] = { "fireresistance" }, -- of Fire Resistance
+    [14346] = { "frostresistance" }, -- of Frost Resistance
+    [14347] = { "natureresistance" }, -- of Nature Resistance
+    [14348] = { "shadowresistance" }, -- of Shadow Resistance
     [14455] = { "agility", "stamina" }, -- of the Monkey
     [14473] = { "healing", "intellect", "spellpower", "spirit" }, -- of the Prophet
 }
@@ -76,7 +80,7 @@ ns.SuffixItemStats = {
         15253, 15254, 15255, 15256, 15257, 15258, 15259, 15260, 15261, 15262, 15263, 15264, 15265, 15266, 15267,
         15268, 15269, 15270, 15271, 15272, 15273, 15274, 15275, 15276, 15278, 16792, 17342,
     } },
-    { suffix = 14344, stats = { "stamina" }, items = { -- of Arcane Resistance
+    { suffix = 14344, stats = { "arcaneresistance", "stamina" }, items = { -- of Arcane Resistance
         10777, 11764, 11765, 11766, 11767,
     } },
 }
