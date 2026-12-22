@@ -4,7 +4,7 @@
 ## Author: miyanko
 ## Version: @project-version@
 ## Category: Auctions
-## IconTexture: Interface\Icons\inv_misc_punchcards_white
+## IconTexture: 4419344
 ## X-Curse-Project-ID: 1791292
 ## OptionalDeps: Auctionator
 ## SavedVariables: AuctionStatFilterDB
