@@ -1,5 +1,3 @@
-<img src="https://raw.githubusercontent.com/miyankooo/AuctionStatFilter/main/.github/icon.png" width="64" height="64" alt="">
-
 # Auction Stat Filter
 
 Filter Auction House gear by stats, in Blizzard's Auction House and in Auctionator.
