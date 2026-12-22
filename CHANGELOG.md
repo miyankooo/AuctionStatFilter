@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.0](https://github.com/miyankooo/AuctionStatFilter/compare/v1.1.1...v1.2.0) (2026-12-22)
+
+
+### Features
+
+* add Match at Least stepper and Resistances filter, refine Forever stats and move Auctionator Stats button beside Add To List ([1fd9d02](https://github.com/miyankooo/AuctionStatFilter/commit/1fd9d0220850fc1fbd0928980d88395c1f31425d))
+
 ## [1.1.1](https://github.com/miyankooo/AuctionStatFilter/compare/v1.1.0...v1.1.1) (2026-11-19)
 
 
